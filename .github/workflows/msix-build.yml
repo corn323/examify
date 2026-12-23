@@ -369,7 +369,7 @@ jobs:
           if (-not $pkg) { Write-Error "package not registered after Add-AppxPackage"; exit 1 }
           Write-Output "package: $($pkg.PackageFullName) version=$($pkg.Version)"
           Write-Output "install location: $($pkg.InstallLocation)"
-          foreach ($rel in @('examify.exe','ocr\models\manifest.json','ocr\models\rapid-latex-ocr\encoder.onnx','onnxruntime\onnxruntime.dll','Package.appxmanifest','THIRD-PARTY-NOTICES.txt')) {
+          foreach ($rel in @('examify.exe','ocr\models\manifest.json','ocr\models\rapid-latex-ocr\encoder.onnx','onnxruntime\x86_64-pc-windows-msvc\onnxruntime.dll','Package.appxmanifest','THIRD-PARTY-NOTICES.txt')) {
             if (-not (Test-Path (Join-Path $pkg.InstallLocation $rel))) {
               Write-Error "installed layout missing: $rel"
               exit 1

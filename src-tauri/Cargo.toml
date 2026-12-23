@@ -1,7 +1,7 @@
 [package]
 name = "examify"
 version = "4.0.0"
-description = "Examify desktop shell"
+description = "Examify Studio desktop shell"
 authors = ["玉米 <contact@corn323.com>"]
 edition = "2021"
 rust-version = "1.92"

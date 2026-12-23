@@ -191,7 +191,7 @@ function mockApi(seed) {
       switch (channel) {
         case 'app:info':
           return ok({
-            name: 'examify',
+            name: 'Examify Studio',
             version: '4.0.0',
             platform: 'win32',
             databasePath: 'C:/mock/quiz_generator.db',

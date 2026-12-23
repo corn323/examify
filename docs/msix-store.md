@@ -73,6 +73,7 @@ winget install Microsoft.WinAppCli --source winget
 pnpm install
 pnpm models:fetch
 node scripts/fetch-onnxruntime.mjs --target x86_64-pc-windows-msvc
+pnpm vcredist:fetch   # tauri.windows.conf.json 的資源檢查需要；MSIX 本身不打包它
 pnpm pack:msix          # 建置 x64 release exe + 開發自簽（暫時身分，僅側載測試）
 pnpm pack:msix:store    # 建置 x64 + 正式身分未簽署套件（提交用）
 # 或已有建置產物時：

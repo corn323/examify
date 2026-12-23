@@ -226,7 +226,7 @@ fn platform_string() -> &'static str {
 
 fn app_info(app: &AppHandle, state: &AppState) -> Value {
     json!({
-        "name": "examify",
+        "name": "Examify Studio",
         "version": app.package_info().version.to_string(),
         "platform": platform_string(),
         "databasePath": state.paths.database_file.to_string_lossy(),
@@ -506,7 +506,7 @@ fn dispatch(app: &AppHandle, state: &AppState, channel: &str, payload: &Value) -
                 app,
                 &default_name,
                 Some(&state.paths.backups_dir),
-                &[("examify 備份", &["db"])],
+                &[("Examify Studio 備份", &["db"])],
             ) else {
                 return Ok(Value::Null);
             };

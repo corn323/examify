@@ -1,7 +1,7 @@
 {
-  "name": "examify",
-  "productName": "Examify",
-  "description": "Examify 教師出題工具：題庫管理、公式 OCR、考卷編輯（DOCX），以 Tauri 2 + Rust 打造，完全離線",
+  "name": "examify-studio",
+  "productName": "Examify Studio",
+  "description": "Examify Studio 教師出題工具：題庫管理、公式 OCR、考卷編輯（DOCX），以 Tauri 2 + Rust 打造，完全離線",
   "author": {
     "name": "玉米",
     "url": "https://web.corn323.com",
@@ -28,7 +28,9 @@
     "ort:fetch": "node scripts/fetch-onnxruntime.mjs",
     "vcredist:fetch": "node scripts/fetch-vcredist.mjs",
     "verify:bundle": "node scripts/verify-bundle.mjs",
-    "smoke:packaged": "node scripts/run-packaged-smoke.mjs"
+    "smoke:packaged": "node scripts/run-packaged-smoke.mjs",
+    "pack:msix": "node scripts/pack-msix.mjs",
+    "pack:msix:store": "node scripts/pack-msix.mjs --no-sign"
   },
   "dependencies": {
     "docx": "9.16.2",

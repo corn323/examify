@@ -11,3 +11,9 @@ src-tauri/gen
 .smoke-ui
 .smoke-e2e
 resources/vcredist
+
+# MSIX packaging (scripts/pack-msix.mjs)
+*.msix
+*.msixbundle
+*.pfx
+msix-staging-x64/

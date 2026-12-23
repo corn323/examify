@@ -1,8 +1,10 @@
-# Examify
+# Examify Studio
 
 給老師使用的出題工具：題庫管理、數學公式輸入、**本機離線 OCR**，以及可自訂版面的考卷產生器（DOCX，含 Word 原生 Office Math 公式）。
 
-目前版本：**4.0.0**（安裝檔請見 [GitHub Releases](https://github.com/corn323/examify/releases)）。
+目前版本：**4.0.0**（安裝檔請見 [GitHub Releases](https://github.com/corn323/examify-studio/releases)）。
+
+> Microsoft Store 版（Examify Studio）上架準備中，尚未上架；上架主因是避開 Smart App Control 對未簽章 NSIS 安裝包的阻擋。MSIX 打包與提交流程見 [docs/msix-store.md](docs/msix-store.md)。
 
 > 4.0.0：桌面外殼為 **Tauri 2**，原生層（資料庫、檔案、備份、OCR、視窗生命週期）以 Rust 實作；前端為 **Svelte 5 + Vite + TypeScript strict**，路由是自行實作的 Hash Router。這是純桌面應用程式，不需要 SEO、SSR 或雲端後端，因此不使用 Nuxt／Nitro、Vue Router 或 SvelteKit。
 >
@@ -176,4 +178,4 @@ cargo test --test ocr_engine -- --nocapture
 - 作者：玉米（corn323）
 - Email: contact@corn323.com
 - 網站: https://web.corn323.com
-- Repository: https://github.com/corn323/examify
+- Repository: https://github.com/corn323/examify-studio

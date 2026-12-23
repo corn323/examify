@@ -3,9 +3,15 @@ use std::path::{Path, PathBuf};
 pub const DATABASE_FILE_NAME: &str = "quiz_generator.db";
 pub const LEGACY_DATABASE_FILE_NAME: &str = "quiz-studio.db";
 
-/// Application data folder names used by previous releases (Electron era and
-/// the earlier Quiz Studio product).
-pub const LEGACY_DIR_NAMES: [&str; 5] = [
+/// Application data folder names used by previous releases (the Examify
+/// productName era, the Electron era and the earlier Quiz Studio product).
+/// The current data directory derives from the Tauri identifier
+/// (quiz-generator, deliberately unchanged), so the Examify Studio
+/// productName rename does not move existing data; these entries are a
+/// safety net for installs that ever used a productName-based folder.
+pub const LEGACY_DIR_NAMES: [&str; 7] = [
+    "Examify",
+    "examify",
     "quiz-app-nuxt",
     "Quiz Studio",
     "quiz-studio",

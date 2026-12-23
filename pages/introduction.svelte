@@ -1,7 +1,7 @@
 <div class="page">
   <header class="page-header">
     <div>
-      <h1 class="page-title">關於 Examify</h1>
+      <h1 class="page-title">關於 Examify Studio</h1>
       <div class="page-subtitle">給老師的出題與題庫工具</div>
     </div>
   </header>

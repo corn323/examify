@@ -1,0 +1,75 @@
+<?xml version="1.0" encoding="utf-8"?>
+
+<!--
+  DEVELOPMENT-ONLY MANIFEST — TEMPORARY IDENTITY（不是商店身分）。
+
+  本檔案僅供 scripts/pack-msix.mjs 預設模式使用（開發自簽、
+  本機/CI 側載驗證）。Identity Name / Publisher /
+  PublisherDisplayName 都是未在 Partner Center 保留的暫時值，
+  用本 manifest 打包的套件絕對不要上傳商店。
+
+  正式商店身分在 msix/Package.appxmanifest（Identity Name
+  "corn323.ExamifyStudio"、Publisher
+  "CN=28872353-F7BD-4081-9A07-F78441E64297"、PublisherDisplayName
+  "corn323"；Store ID 9PFMRVJ8JBK1，尚未上架）。不要把正式值
+  複製進本檔：身分分離才能避免把開發套件誤交商店。詳見
+  docs/msix-store.md。
+  Version 必須與 package.json / src-tauri/tauri.conf.json 同步為
+  "<semver>.0"（4.0.0 -> 4.0.0.0）。
+-->
+<Package
+  xmlns="http://schemas.microsoft.com/appx/manifest/foundation/windows10"
+  xmlns:uap="http://schemas.microsoft.com/appx/manifest/uap/windows10"
+  xmlns:rescap="http://schemas.microsoft.com/appx/manifest/foundation/windows10/restrictedcapabilities"
+  xmlns:uap10="http://schemas.microsoft.com/appx/manifest/uap/windows10/10"
+  IgnorableNamespaces="uap rescap uap10">
+
+  <Identity
+    Name="ExamifyStudioDevTemporary"
+    Publisher="CN=Examify Studio Dev Temporary"
+    Version="4.0.0.0"
+    ProcessorArchitecture="x64" />
+
+  <Properties>
+    <DisplayName>Examify Studio</DisplayName>
+    <PublisherDisplayName>Examify Studio Dev (Temporary)</PublisherDisplayName>
+    <Logo>Assets\StoreLogo.png</Logo>
+    <uap10:PackageIntegrity>
+      <uap10:Content Enforcement="on" />
+    </uap10:PackageIntegrity>
+  </Properties>
+
+  <Dependencies>
+    <TargetDeviceFamily Name="Windows.Desktop" MinVersion="10.0.18362.0" MaxVersionTested="10.0.26100.0" />
+    <!-- 與正式 manifest 相同：ONNX Runtime 需要 MSVC runtime，
+         由 framework dependency 提供（見 docs/msix-store.md）。 -->
+    <PackageDependency
+      Name="Microsoft.VCLibs.140.00.UWPDesktop"
+      MinVersion="14.0.30704.0"
+      Publisher="CN=Microsoft Corporation, O=Microsoft Corporation, L=Redmond, S=Washington, C=US" />
+  </Dependencies>
+
+  <Resources>
+    <Resource Language="zh-hant" />
+    <Resource Language="en-us" />
+  </Resources>
+
+  <Applications>
+    <Application Id="ExamifyStudioApp"
+      Executable="examify.exe"
+      EntryPoint="Windows.FullTrustApplication"
+      uap10:TrustLevel="mediumIL"
+      uap10:RuntimeBehavior="packagedClassicApp">
+      <uap:VisualElements
+        DisplayName="Examify Studio"
+        Description="Examify Studio - 老師出題工具：題庫管理、公式 OCR、考卷產生"
+        BackgroundColor="transparent"
+        Square150x150Logo="Assets\Square150x150Logo.png"
+        Square44x44Logo="Assets\Square44x44Logo.png" />
+    </Application>
+  </Applications>
+
+  <Capabilities>
+    <rescap:Capability Name="runFullTrust" />
+  </Capabilities>
+</Package>

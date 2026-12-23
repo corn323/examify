@@ -1,0 +1,37 @@
+Examify Studio — Third-Party Notices
+====================================
+
+This package bundles the following third-party components. Each remains
+under its own license; Examify Studio itself is MIT licensed (see
+LICENSE.txt).
+
+1. Microsoft ONNX Runtime 1.22.0
+   - File: onnxruntime/onnxruntime.dll
+   - Source: https://github.com/microsoft/onnxruntime/releases/tag/v1.22.0
+     (official Microsoft CPU build, onnxruntime-win-x64-1.22.0.zip,
+     SHA-256 pinned and verified at build time; see
+     resources/onnxruntime/manifest.json in the source repository)
+   - License: MIT License (Microsoft Corporation)
+   - The library is included unmodified and is loaded dynamically by the
+     application for local, offline OCR inference. It is not signed by
+     the Examify Studio publisher; package integrity is provided by the
+     MSIX package signature applied by the Microsoft Store.
+
+2. RapidLaTeXOCR / LaTeX-OCR models
+   - Files: ocr/models/rapid-latex-ocr/* (image_resizer.onnx,
+     encoder.onnx, decoder.onnx, tokenizer.json)
+   - Source: https://huggingface.co/inYourOwnBrowser/rapid-latex-ocr-onnx
+     (SHA-256 pinned and verified at build time; see
+     resources/ocr/models/manifest.json in the source repository)
+   - License: MIT (LaTeX-OCR) / Apache License 2.0 (RapidLaTeXOCR)
+   - The models run entirely on-device (CPU inference); no image or
+     document data leaves the user's machine.
+
+3. Microsoft Visual C++ Runtime
+   - Provided at install time by the Microsoft Store through the
+     Microsoft.VCLibs.140.00.UWPDesktop framework package dependency
+     declared in Package.appxmanifest. It is not redistributed inside
+     this package.
+
+No component in this package downloads or executes remote code at
+runtime. The application works fully offline.

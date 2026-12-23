@@ -41,7 +41,7 @@ staged layout 與 NSIS 安裝目錄同構（Rust 以 `resource_dir()` 解析 `oc
 |---|---|---|
 | `examify.exe` | `src-tauri/target/x86_64-pc-windows-msvc/release/`（Tauri release 建置，`--no-bundle`）；打包前驗證 PE Machine 為 x64（0x8664） | 主程式 |
 | `ocr/` | `resources/ocr`（模型由 `scripts/fetch-ocr-models.mjs` 下載、SHA 驗證，不進版控） | OCR 模型與 manifest |
-| `onnxruntime/` | `resources/onnxruntime`（`scripts/fetch-onnxruntime.mjs` 下載官方 ONNX Runtime 1.22、SHA 驗證） | `onnxruntime.dll` + manifest |
+| `onnxruntime/` | `resources/onnxruntime`（`scripts/fetch-onnxruntime.mjs` 下載官方 ONNX Runtime 1.22、SHA 驗證） | `<target>/onnxruntime.dll` + manifest |
 | `Assets/*.png` | `src-tauri/icons` 的 StoreLogo / Square150x150Logo / Square44x44Logo / Square310x310Logo | Store Logo 與開始功能表磚 |
 | `Package.appxmanifest` | `msix/Package.appxmanifest`（或開發版） | 套件身分、Capabilities、相依性 |
 | `LICENSE.txt` | 根目錄 `LICENSE` | 本專案授權（MIT） |

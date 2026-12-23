@@ -296,7 +296,7 @@ pub fn restart_app(app: &tauri::AppHandle) -> crate::error::AppResult<()> {
         tauri_plugin_single_instance::destroy(app);
         if !relaunch_after_restart() {
             return Err(crate::error::AppError::handler(
-                "無法重新啟動應用程式，目前視窗將繼續運作。請手動重新開啟 Examify。",
+                "無法重新啟動應用程式，目前視窗將繼續運作。請手動重新開啟 Examify Studio。",
             ));
         }
         app.exit(0);
@@ -335,7 +335,7 @@ pub fn run() {
         })
         .setup(setup)
         .build(tauri::generate_context!())
-        .expect("error while building Examify");
+        .expect("error while building Examify Studio");
 
     // Set when a restart could not be relaunched by us and Tauri's own Exit
     // handler is about to spawn the replacement: the Exit event must not

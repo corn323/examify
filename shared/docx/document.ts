@@ -518,7 +518,7 @@ export function buildExamDocument(exam: Exam, options: BuildExamDocxOptions = {}
   const footerEnabled = settings.headerFooter.footerEnabled || settings.headerFooter.showPageNumber
 
   return new Document({
-    creator: 'examify',
+    creator: 'Examify Studio',
     title: exam.title,
     styles: {
       default: {

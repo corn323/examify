@@ -135,7 +135,7 @@ try {
     // Run the bundle from a writable copy so quarantine flags and code
     // signature validation behave like an installed app, not a read-only DMG.
     const bundleRoot = target.slice(0, target.indexOf(`${path.sep}Contents${path.sep}`))
-    const installed = path.join(work, 'Examify.app')
+    const installed = path.join(work, 'Examify Studio.app')
     fs.cpSync(bundleRoot, installed, { recursive: true })
     target = path.join(installed, 'Contents', 'MacOS', path.basename(target))
     try {

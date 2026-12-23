@@ -1,8 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest'
+import { describe, expect, it } from 'vitest'
 import { Packer } from 'docx'
 import { MATH_SAMPLES } from './helpers/math-samples'
-import { createTempDatabase } from './helpers/database'
-import type { TempDatabase } from './helpers/database'
 import { readZipEntries } from './helpers/zip'
 import { normalizeMathLatex } from '../shared/math/latex'
 import { renderLatexToHtml } from '../shared/math/render'
@@ -10,7 +8,6 @@ import { latexToOmml } from '../shared/docx/math'
 import { buildExamDocument } from '../shared/docx/document'
 import { createDefaultExamSettings } from '../shared/defaults'
 import type { Exam } from '../shared/exam'
-import { QuestionRepository } from '../electron/db/questions'
 import { richContent } from '../shared/content'
 
 describe('MathLive compatibility normalization', () => {
@@ -77,38 +74,6 @@ describe.each(MATH_SAMPLES.map((sample) => [sample.label, sample.latex] as const
     expect(result.error, `${label}: ${result.error ?? ''}`).toBeNull()
     expect(result.ok).toBe(true)
     expect(result.omml).toContain('<m:oMath')
-  })
-})
-
-describe('math persistence', () => {
-  let temp: TempDatabase
-  let repository: QuestionRepository
-
-  beforeEach(() => {
-    temp = createTempDatabase()
-    repository = new QuestionRepository(temp.handle.db)
-  })
-
-  afterEach(() => {
-    temp.cleanup()
-  })
-
-  it('round-trips every sample through SQLite unchanged', () => {
-    for (const sample of MATH_SAMPLES) {
-      const created = repository.create({
-        type: 'fill_blank',
-        stem: richContent({ type: 'display_math', latex: sample.latex }),
-        options: [],
-        answer: { kind: 'text', value: 'x' },
-        explanation: null,
-        tags: [],
-        subjectId: null,
-      })
-      const loaded = repository.get(created.id)
-      const block = loaded?.stem.blocks[0]
-      expect(block, sample.label).toEqual({ type: 'display_math', latex: sample.latex })
-      expect(renderLatexToHtml(sample.latex).ok, sample.label).toBe(true)
-    }
   })
 })
 

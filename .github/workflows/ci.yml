@@ -13,9 +13,14 @@ concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: true
 
+env:
+  NODE_VERSION: '24'
+  PNPM_VERSION: '10.26.2'
+  OCR_MODEL_BASE_URL: https://huggingface.co/inYourOwnBrowser/rapid-latex-ocr-onnx/resolve/main
+
 jobs:
   check:
-    name: Typecheck / Lint / Test
+    name: Typecheck / Lint / Test / Rust
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -24,16 +29,37 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v6
         with:
-          version: 10.26.2
+          version: ${{ env.PNPM_VERSION }}
 
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
-          node-version: 24
+          node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ./src-tauri
+
+      - name: Install Tauri system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf xvfb openbox
 
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
+
+      - name: Fetch OCR models
+        run: node scripts/fetch-ocr-models.mjs
+
+      - name: Fetch ONNX Runtime
+        run: node scripts/fetch-onnxruntime.mjs --target x86_64-unknown-linux-gnu
 
       - name: Typecheck
         run: pnpm typecheck
@@ -43,3 +69,168 @@ jobs:
 
       - name: Test
         run: pnpm test
+
+      - name: Build renderer
+        run: pnpm build:renderer
+
+      - name: Install Playwright browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: UI smoke
+        run: pnpm smoke:ui
+
+      - name: Functional E2E
+        run: pnpm test:e2e
+
+      - name: Rust format
+        run: cargo fmt --check
+        working-directory: src-tauri
+
+      - name: Rust clippy
+        run: cargo clippy --all-targets -- -D warnings
+        working-directory: src-tauri
+
+      - name: Rust test (includes the real OCR inference benchmark)
+        shell: bash
+        working-directory: src-tauri
+        env:
+          QUIZ_NATIVE_RESTART_REQUIRED: '1'
+          WEBKIT_DISABLE_COMPOSITING_MODE: '1'
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          xvfb-run -a --server-args="-screen 0 1440x900x24" \
+            sh -c 'openbox >/dev/null 2>&1 & sleep 1; exec cargo test'
+
+  package:
+    name: Package ${{ matrix.label }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows x64 (NSIS)
+            artifact: windows-x64
+            platform: windows
+            target: x86_64-pc-windows-msvc
+            bundles: nsis
+          - os: macos-15-intel
+            label: macOS x64 (DMG)
+            artifact: macos-x64
+            platform: macos
+            target: x86_64-apple-darwin
+            bundles: dmg
+          - os: macos-15
+            label: macOS arm64 (DMG)
+            artifact: macos-arm64
+            platform: macos
+            target: aarch64-apple-darwin
+            bundles: dmg
+          - os: ubuntu-22.04
+            label: Linux x64 (AppImage)
+            artifact: linux-x64
+            platform: linux
+            target: x86_64-unknown-linux-gnu
+            bundles: appimage
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ./src-tauri
+          key: ${{ matrix.target }}
+
+      - name: Install Tauri system dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf xvfb openbox
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Fetch OCR models
+        run: node scripts/fetch-ocr-models.mjs
+
+      - name: Fetch ONNX Runtime
+        run: node scripts/fetch-onnxruntime.mjs --target ${{ matrix.target }}
+
+      - name: Fetch VC++ redistributable
+        if: runner.os == 'Windows'
+        run: node scripts/fetch-vcredist.mjs
+
+      - name: Build renderer for native tests
+        if: runner.os == 'macOS'
+        run: pnpm build:renderer
+
+      - name: Native restart test (macOS)
+        if: runner.os == 'macOS'
+        working-directory: src-tauri
+        env:
+          QUIZ_NATIVE_RESTART_REQUIRED: '1'
+        run: cargo test --test native_restart -- --nocapture
+
+      - name: Build Tauri bundle
+        run: pnpm tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+
+      - name: Verify bundled OCR model and runtime
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          case "${{ matrix.artifact }}" in
+            windows-x64) files=(src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe) ;;
+            macos-*) files=(src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg) ;;
+            linux-x64) files=(src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage) ;;
+          esac
+          if [ "${#files[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one installer for ${{ matrix.artifact }}, found ${#files[@]}"
+            exit 1
+          fi
+          node scripts/verify-bundle.mjs \
+            --bundle "${files[0]}" \
+            --platform "${{ matrix.platform }}" \
+            --target "${{ matrix.target }}" \
+            --version "$(node -p "require('./package.json').version")" \
+            --max-glibc 2.35 \
+            --max-macos 13.3
+
+      - name: Packaged startup and OCR smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          case "${{ matrix.artifact }}" in
+            windows-x64) files=(src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe) ;;
+            macos-*) files=(src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg) ;;
+            linux-x64) files=(src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage) ;;
+          esac
+          if [ "${{ matrix.platform }}" = "macos" ]; then
+            host="$(uname -m)"
+            case "${{ matrix.target }}" in
+              x86_64-apple-darwin) [ "${host}" = "x86_64" ] || { echo "::error::macOS x64 smoke requires an Intel runner, got ${host}"; exit 1; } ;;
+              aarch64-apple-darwin) [ "${host}" = "arm64" ] || { echo "::error::macOS arm64 smoke requires an arm64 runner, got ${host}"; exit 1; } ;;
+            esac
+          fi
+          node scripts/run-packaged-smoke.mjs \
+            --bundle "${files[0]}" \
+            --platform "${{ matrix.platform }}"

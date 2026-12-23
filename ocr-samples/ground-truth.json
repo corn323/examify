@@ -1,0 +1,114 @@
+[
+  {
+    "id": "frac-superscript",
+    "file": "frac-superscript.png",
+    "latex": "\\frac{x^{2}}{a^{2}}-\\frac{y^{2}}{b^{2}}=1",
+    "quality": "clear",
+    "width": 350,
+    "height": 205
+  },
+  {
+    "id": "sqrt",
+    "file": "sqrt.png",
+    "latex": "\\sqrt{x^{2}+y^{2}}",
+    "quality": "clear",
+    "width": 289,
+    "height": 154
+  },
+  {
+    "id": "integral",
+    "file": "integral.png",
+    "latex": "\\int_{0}^{1} x^{2}\\,dx = \\frac{1}{3}",
+    "quality": "clear",
+    "width": 361,
+    "height": 167
+  },
+  {
+    "id": "sum-series",
+    "file": "sum-series.png",
+    "latex": "\\sum_{n=1}^{\\infty} \\frac{1}{n^{2}} = \\frac{\\pi^{2}}{6}",
+    "quality": "clear",
+    "width": 371,
+    "height": 195
+  },
+  {
+    "id": "matrix",
+    "file": "matrix.png",
+    "latex": "\\begin{pmatrix} a & b \\\\ c & d \\end{pmatrix}",
+    "quality": "clear",
+    "width": 223,
+    "height": 196
+  },
+  {
+    "id": "greek",
+    "file": "greek.png",
+    "latex": "\\alpha + \\beta = \\gamma",
+    "quality": "clear",
+    "width": 296,
+    "height": 130
+  },
+  {
+    "id": "subscripts",
+    "file": "subscripts.png",
+    "latex": "x_{1}^{2} + x_{2}^{2} = r^{2}",
+    "quality": "clear",
+    "width": 364,
+    "height": 142
+  },
+  {
+    "id": "nested-frac",
+    "file": "nested-frac.png",
+    "latex": "\\frac{1}{1+\\frac{1}{1+\\frac{1}{x}}}",
+    "quality": "clear",
+    "width": 256,
+    "height": 200
+  },
+  {
+    "id": "quadratic",
+    "file": "quadratic.png",
+    "latex": "x = \\frac{-b \\pm \\sqrt{b^{2}-4ac}}{2a}",
+    "quality": "clear",
+    "width": 497,
+    "height": 189
+  },
+  {
+    "id": "chinese-mixed",
+    "file": "chinese-mixed.png",
+    "latex": "已知 \\frac{a}{b} = 2，求 a+b 的值",
+    "quality": "clear",
+    "width": 692,
+    "height": 170
+  },
+  {
+    "id": "chinese-stem",
+    "file": "chinese-stem.png",
+    "latex": "設二次函數 f(x) = ax^{2} + bx + c，若 f(1) = 0",
+    "quality": "clear",
+    "width": 1472,
+    "height": 170
+  },
+  {
+    "id": "multiline",
+    "file": "multiline.png",
+    "latex": "\\frac{a}{b} = \\frac{c}{d} \\\\ \\Rightarrow ad = bc",
+    "quality": "clear",
+    "width": 480,
+    "height": 158
+  },
+  {
+    "id": "frac-lowres",
+    "file": "frac-lowres.png",
+    "latex": "\\frac{x^{2}}{a^{2}}-\\frac{y^{2}}{b^{2}}=1",
+    "quality": "lowres",
+    "width": 150,
+    "height": 88
+  },
+  {
+    "id": "integral-lowres",
+    "file": "integral-lowres.png",
+    "latex": "\\int_{0}^{1} x^{2}\\,dx = \\frac{1}{3}",
+    "quality": "lowres",
+    "width": 154,
+    "height": 76
+  }
+]

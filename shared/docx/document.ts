@@ -518,7 +518,7 @@ export function buildExamDocument(exam: Exam, options: BuildExamDocxOptions = {}
   const footerEnabled = settings.headerFooter.footerEnabled || settings.headerFooter.showPageNumber
 
   return new Document({
-    creator: 'quiz-app-nuxt',
+    creator: 'examify',
     title: exam.title,
     styles: {
       default: {

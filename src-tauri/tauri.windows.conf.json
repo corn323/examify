@@ -1,0 +1,16 @@
+{
+  "bundle": {
+    "resources": {
+      "../resources/ocr": "ocr",
+      "../resources/onnxruntime": "onnxruntime",
+      "../resources/vcredist/vc_redist.x64.exe": "vcredist/vc_redist.x64.exe"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": ["TradChinese", "English"],
+        "installerHooks": "nsis/vcredist.nsh"
+      }
+    }
+  }
+}

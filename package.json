@@ -1,61 +1,62 @@
 {
-  "name": "quiz_generator",
-  "productName": "quiz-app-nuxt",
+  "name": "examify",
+  "productName": "Examify",
+  "description": "Examify 教師出題工具：題庫管理、公式 OCR、考卷編輯（DOCX），以 Tauri 2 + Rust 打造，完全離線",
   "author": {
     "name": "玉米",
     "url": "https://web.corn323.com",
     "email": "contact@corn323.com"
   },
-  "version": "3.0.0",
+  "version": "4.0.0",
   "private": true,
   "type": "module",
-  "main": "dist-electron/main.cjs",
   "scripts": {
-    "dev": "node scripts/dev.mjs",
-    "dev:renderer": "nuxt dev",
-    "prepare": "nuxt prepare",
-    "build:renderer": "nuxt generate",
-    "build:electron": "node scripts/build-electron.mjs",
-    "build": "pnpm build:renderer && pnpm build:electron && electron-builder",
-    "pack": "pnpm build:renderer && pnpm build:electron && electron-builder --dir",
-    "preview": "nuxt preview",
-    "typecheck": "nuxt typecheck && tsc --noEmit -p tsconfig.electron.json",
+    "dev": "tauri dev",
+    "dev:renderer": "vite",
+    "build:renderer": "vite build",
+    "build": "tauri build",
+    "tauri": "tauri",
+    "preview": "vite preview",
+    "typecheck": "svelte-check --tsconfig ./tsconfig.json",
     "test": "vitest run",
     "test:watch": "vitest",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix",
-    "ocr:samples": "electron scripts/ocr-sample-capture.cjs",
-    "ocr:benchmark": "node scripts/ocr-benchmark.mjs"
+    "smoke:ui": "node scripts/ui-smoke.mjs",
+    "test:e2e": "node scripts/e2e.mjs",
+    "models:fetch": "node scripts/fetch-ocr-models.mjs",
+    "ort:fetch": "node scripts/fetch-onnxruntime.mjs",
+    "vcredist:fetch": "node scripts/fetch-vcredist.mjs",
+    "verify:bundle": "node scripts/verify-bundle.mjs",
+    "smoke:packaged": "node scripts/run-packaged-smoke.mjs"
   },
   "dependencies": {
     "docx": "9.16.2",
     "katex": "0.19.1",
     "mathlive": "0.111.4",
     "mathml2omml": "0.5.0",
-    "onnxruntime-node": "1.31.1",
     "pdfjs-dist": "6.5.438",
     "temml": "0.14.0",
     "zod": "4.6.7"
   },
   "devDependencies": {
     "@eslint/js": "10.0.1",
+    "@sveltejs/vite-plugin-svelte": "7.4.0",
+    "@tauri-apps/cli": "2.13.1",
     "@types/node": "24.10.1",
-    "electron": "45.6.2",
-    "electron-builder": "26.18.0",
-    "esbuild": "0.28.2",
     "eslint": "10.16.0",
-    "eslint-plugin-vue": "10.13.0",
-    "nuxt": "4.7.1",
-    "sharp": "0.35.6",
+    "eslint-plugin-svelte": "3.24.1",
+    "playwright": "1.66.1",
+    "svelte": "5.63.0",
+    "svelte-check": "4.8.2",
+    "svelte-eslint-parser": "1.13.0",
     "typescript": "5.9.3",
     "typescript-eslint": "8.75.0",
-    "vitest": "5.1.2",
-    "vue": "3.5.47",
-    "vue-tsc": "3.4.1"
+    "vite": "8.4.5",
+    "vitest": "5.1.2"
   },
   "pnpm": {
     "onlyBuiltDependencies": [
-      "electron",
       "esbuild"
     ]
   }

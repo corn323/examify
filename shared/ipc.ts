@@ -96,14 +96,14 @@ export interface IpcEvents {
 export type IpcEventChannel = keyof IpcEvents
 
 export interface IpcApi {
-  /** Electron's `process.platform` for the current desktop shell. */
+  /** Platform of the current desktop shell, using Node-style values (`win32`, `darwin`, `linux`). */
   readonly platform: string
   invoke<K extends IpcChannel>(channel: K, input: IpcInput<K>): Promise<Result<IpcOutput<K>>>
   on<E extends IpcEventChannel>(event: E, listener: (payload: IpcEvents[E]) => void): () => void
 }
 
 export interface QuestionExportFile {
-  format: 'quiz-app-nuxt-questions'
+  format: 'examify-questions' | 'quiz-app-nuxt-questions'
   version: 1
   exportedAt: string
   questions: (QuestionInput & { legacyId?: number | null })[]

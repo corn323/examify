@@ -1,0 +1,72 @@
+{
+  "version": "1.22.0",
+  "source": "https://github.com/microsoft/onnxruntime/releases/tag/v1.22.0",
+  "license": "MIT",
+  "notes": "Official Microsoft ONNX Runtime CPU builds. x86-64 uses runtime CPUID dispatch (SSE2 baseline), not x86-64-v3. macOS builds require 13.3+, Linux builds require glibc 2.27+.",
+  "targets": [
+    {
+      "target": "x86_64-pc-windows-msvc",
+      "platform": "windows",
+      "minOs": "Windows 10 1809+",
+      "archive": {
+        "url": "https://github.com/microsoft/onnxruntime/releases/download/v1.22.0/onnxruntime-win-x64-1.22.0.zip",
+        "sizeBytes": 72368545,
+        "sha256": "174c616efc0271194488642a72f1a514e01487da4dfe84c49296d66e40ebe0da"
+      },
+      "library": {
+        "member": "onnxruntime-win-x64-1.22.0/lib/onnxruntime.dll",
+        "name": "onnxruntime.dll",
+        "sizeBytes": 12418080,
+        "sha256": "579b636403983254346a5c1d80bd28f1519cd1e284cd204f8d4ff41f8d711559"
+      }
+    },
+    {
+      "target": "x86_64-apple-darwin",
+      "platform": "macos",
+      "minOs": "macOS 13.3+",
+      "archive": {
+        "url": "https://github.com/microsoft/onnxruntime/releases/download/v1.22.0/onnxruntime-osx-x86_64-1.22.0.tgz",
+        "sizeBytes": 27889590,
+        "sha256": "e4ec94a7696de74fb1b12846569aa94e499958af6ffa186022cfde16c9d617f0"
+      },
+      "library": {
+        "member": "onnxruntime-osx-x86_64-1.22.0/lib/libonnxruntime.1.22.0.dylib",
+        "name": "libonnxruntime.dylib",
+        "sizeBytes": 37411816,
+        "sha256": "283e595e61cf65df7a6b1d59a1616cbd35c8b6399dd90d799d99b71a3ff83160"
+      }
+    },
+    {
+      "target": "aarch64-apple-darwin",
+      "platform": "macos",
+      "minOs": "macOS 13.3+",
+      "archive": {
+        "url": "https://github.com/microsoft/onnxruntime/releases/download/v1.22.0/onnxruntime-osx-arm64-1.22.0.tgz",
+        "sizeBytes": 25943843,
+        "sha256": "cab6dcbd77e7ec775390e7b73a8939d45fec3379b017c7cb74f5b204c1a1cc07"
+      },
+      "library": {
+        "member": "onnxruntime-osx-arm64-1.22.0/lib/libonnxruntime.1.22.0.dylib",
+        "name": "libonnxruntime.dylib",
+        "sizeBytes": 33481272,
+        "sha256": "2b885992d3d6fa4130d39ec84a80d7504ff52750027c547bb22c86165f19406a"
+      }
+    },
+    {
+      "target": "x86_64-unknown-linux-gnu",
+      "platform": "linux",
+      "minOs": "Linux x64 (glibc 2.27+)",
+      "archive": {
+        "url": "https://github.com/microsoft/onnxruntime/releases/download/v1.22.0/onnxruntime-linux-x64-1.22.0.tgz",
+        "sizeBytes": 7798730,
+        "sha256": "8344d55f93d5bc5021ce342db50f62079daf39aaafb5d311a451846228be49b3"
+      },
+      "library": {
+        "member": "onnxruntime-linux-x64-1.22.0/lib/libonnxruntime.so.1.22.0",
+        "name": "libonnxruntime.so",
+        "sizeBytes": 21042416,
+        "sha256": "3da6146e14e7b8aaec625dde11d6114c7457c87a5f93d744897da8781e35c673"
+      }
+    }
+  ]
+}

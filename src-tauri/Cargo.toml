@@ -1,0 +1,43 @@
+[package]
+name = "examify"
+version = "4.0.0"
+description = "Examify desktop shell"
+authors = ["玉米 <contact@corn323.com>"]
+edition = "2021"
+rust-version = "1.92"
+
+[lib]
+name = "examify_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = [] }
+tauri-plugin-dialog = "2"
+tauri-plugin-opener = "2"
+tauri-plugin-single-instance = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+rusqlite = { version = "0.44", features = ["bundled"] }
+ort = { version = "2.0.0-rc.15", default-features = false, features = ["std", "api-21", "load-dynamic"] }
+sha2 = "0.10"
+hex = "0.4"
+uuid = { version = "1", features = ["v4"] }
+base64 = "0.22"
+fancy-regex = "0.16"
+
+[profile.release]
+codegen-units = 1
+lto = true
+opt-level = "s"
+panic = "abort"
+strip = true
+
+[dev-dependencies]
+png = "0.18.1"
+
+[[test]]
+name = "ocr_manager"
+harness = false

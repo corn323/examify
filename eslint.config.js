@@ -1,30 +1,37 @@
 import js from '@eslint/js'
+import svelte from 'eslint-plugin-svelte'
 import tseslint from 'typescript-eslint'
-import pluginVue from 'eslint-plugin-vue'
 
 export default tseslint.config(
   {
     ignores: [
       'node_modules/**',
-      '.nuxt/**',
-      '.output/**',
-      'dist-electron/**',
       'dist/**',
+      '.smoke-ui/**',
+      '.smoke-e2e/**',
       'resources/**',
-      'scripts/**',
-      '.ocr-bench/**',
+      'src-tauri/**',
       'ocr-samples/**',
     ],
   },
   js.configs.recommended,
   ...tseslint.configs.recommended,
-  ...pluginVue.configs['flat/recommended'],
+  ...svelte.configs['flat/recommended'],
   {
-    files: ['**/*.vue'],
+    files: ['**/*.svelte'],
     languageOptions: {
       parserOptions: {
         parser: tseslint.parser,
-        extraFileExtensions: ['.vue'],
+      },
+    },
+  },
+  {
+    // Rune modules (.svelte.ts) are parsed by svelte-eslint-parser, which
+    // delegates the TypeScript syntax inside them to the TS parser.
+    files: ['**/*.svelte.ts'],
+    languageOptions: {
+      parserOptions: {
+        parser: tseslint.parser,
       },
     },
   },
@@ -34,19 +41,10 @@ export default tseslint.config(
       '@typescript-eslint/no-explicit-any': 'error',
       '@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_' }],
       '@typescript-eslint/consistent-type-imports': 'error',
-      'vue/multi-word-component-names': 'off',
-      'vue/max-attributes-per-line': 'off',
-      'vue/singleline-html-element-content-newline': 'off',
-      'vue/html-self-closing': 'off',
-      'vue/html-indent': 'off',
-      'vue/html-closing-bracket-newline': 'off',
-      'vue/first-attribute-linebreak': 'off',
-      'vue/attributes-order': 'off',
-      'vue/no-v-html': 'off',
     },
   },
   {
-    files: ['electron/**/*.ts', 'shared/**/*.ts'],
+    files: ['shared/**/*.ts'],
     rules: {
       'no-console': 'off',
     },

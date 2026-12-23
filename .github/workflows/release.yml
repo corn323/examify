@@ -13,10 +13,6 @@ env:
   NODE_VERSION: '24'
   PNPM_VERSION: '10.26.2'
   OCR_MODEL_BASE_URL: https://huggingface.co/inYourOwnBrowser/rapid-latex-ocr-onnx/resolve/main
-  OCR_MODEL_IMAGE_RESIZER_SHA256: e0b075c39700f64d50400f39c8fc186bbb3b5d84d31864008313f376603aca9d
-  OCR_MODEL_ENCODER_SHA256: 01bf5dc25539ca0cd5b1bd29296ea495977a6ba5f629dc4178277809d26e5e7d
-  OCR_MODEL_DECODER_SHA256: bd695497bf1b22279b7626f5916c79226e1e244c84355f8da7edfd2d921d0072
-  OCR_MODEL_TOKENIZER_SHA256: 1dc27b18d6a518d0d5ff3f4bb7bd98521fe80ad39e5b2a246d4109f1bb9d5019
 
 concurrency:
   group: release-${{ github.ref }}
@@ -76,39 +72,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
 
-  package:
-    name: Package ${{ matrix.label }}
-    needs: verify
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          - os: windows-latest
-            label: Windows x64 (NSIS)
-            artifact: windows-x64
-            kind: win
-            arch: x64
-            build_args: --win nsis --x64
-          - os: macos-latest
-            label: macOS x64 (DMG)
-            artifact: macos-x64
-            kind: mac
-            arch: x64
-            build_args: --mac dmg --x64
-          - os: macos-latest
-            label: macOS arm64 (DMG)
-            artifact: macos-arm64
-            kind: mac
-            arch: arm64
-            build_args: --mac dmg --arm64
-          - os: ubuntu-latest
-            label: Linux x64 (AppImage)
-            artifact: linux-x64
-            kind: linux
-            arch: x64
-            build_args: --linux AppImage --x64
-    runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+  check:
+    name: Typecheck / Lint / Test / Rust / UI smoke
+    runs-on: ubuntu-latest
     steps:
       - name: Checkout
         uses: actions/checkout@v7
@@ -124,31 +90,29 @@ jobs:
           node-version: ${{ env.NODE_VERSION }}
           cache: pnpm
 
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          components: rustfmt, clippy
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ./src-tauri
+
+      - name: Install Tauri system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf xvfb openbox
+
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
       - name: Fetch OCR models
-        shell: bash
-        run: |
-          set -euo pipefail
-          MODEL_DIR="resources/ocr/models/rapid-latex-ocr"
-          mkdir -p "${MODEL_DIR}"
-          fetch() {
-            local name="$1"
-            local expected="$2"
-            curl -fL --retry 3 --retry-delay 5 -o "${MODEL_DIR}/${name}" "${OCR_MODEL_BASE_URL}/${name}"
-            local actual
-            actual="$(node -e "const c=require('node:crypto'),f=require('node:fs');process.stdout.write(c.createHash('sha256').update(f.readFileSync(process.argv[1])).digest('hex'))" "${MODEL_DIR}/${name}")"
-            if [ "${actual}" != "${expected}" ]; then
-              echo "::error::SHA-256 mismatch for ${name}: expected ${expected}, got ${actual}"
-              exit 1
-            fi
-            echo "${name}: OK (${actual})"
-          }
-          fetch image_resizer.onnx "${OCR_MODEL_IMAGE_RESIZER_SHA256}"
-          fetch encoder.onnx "${OCR_MODEL_ENCODER_SHA256}"
-          fetch decoder.onnx "${OCR_MODEL_DECODER_SHA256}"
-          fetch tokenizer.json "${OCR_MODEL_TOKENIZER_SHA256}"
+        run: node scripts/fetch-ocr-models.mjs
+
+      - name: Fetch ONNX Runtime
+        run: node scripts/fetch-onnxruntime.mjs --target x86_64-unknown-linux-gnu
 
       - name: Typecheck
         run: pnpm typecheck
@@ -159,68 +123,196 @@ jobs:
       - name: Test
         run: pnpm test
 
-      - name: Build renderer and Electron main process
-        run: pnpm build:renderer && pnpm build:electron
+      - name: Build renderer
+        run: pnpm build:renderer
 
-      - name: Package installer
+      - name: Install Playwright browser
+        run: pnpm exec playwright install --with-deps chromium
+
+      - name: UI smoke
+        run: pnpm smoke:ui
+
+      - name: Functional E2E
+        run: pnpm test:e2e
+
+      - name: Rust format
+        run: cargo fmt --check
+        working-directory: src-tauri
+
+      - name: Rust clippy
+        run: cargo clippy --all-targets -- -D warnings
+        working-directory: src-tauri
+
+      - name: Rust test (includes the real OCR inference benchmark)
+        shell: bash
+        working-directory: src-tauri
         env:
-          CSC_IDENTITY_AUTO_DISCOVERY: 'false'
+          QUIZ_NATIVE_RESTART_REQUIRED: '1'
+          WEBKIT_DISABLE_COMPOSITING_MODE: '1'
+          LIBGL_ALWAYS_SOFTWARE: '1'
         run: |
-          pnpm exec electron-builder ${{ matrix.build_args }} --publish never
-          node -e "
-          const fs = require('node:fs');
-          const path = require('node:path');
-          const dir = 'dist';
-          const [kind, arch] = process.argv.slice(1);
-          const ext = { mac: '.dmg', win: '.exe', linux: '.AppImage' }[kind];
-          for (const name of fs.readdirSync(dir)) {
-            const base = path.basename(name, ext);
-            if (path.extname(name) !== ext || /-(x64|arm64|ia32|armv7l|universal)$/.test(base)) continue;
-            const from = path.join(dir, name);
-            const to = path.join(dir, name.slice(0, -ext.length) + '-' + arch + ext);
-            fs.renameSync(from, to);
-            console.log('renamed', from, '->', to);
-          }
-          " ${{ matrix.kind }} ${{ matrix.arch }}
+          xvfb-run -a --server-args="-screen 0 1440x900x24" \
+            sh -c 'openbox >/dev/null 2>&1 & sleep 1; exec cargo test'
 
-      - name: Verify artifacts
+  package:
+    name: Package ${{ matrix.label }}
+    needs: [verify, check]
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            label: Windows x64 (NSIS)
+            artifact: windows-x64
+            platform: windows
+            target: x86_64-pc-windows-msvc
+            bundles: nsis
+          - os: macos-15-intel
+            label: macOS x64 (DMG)
+            artifact: macos-x64
+            platform: macos
+            target: x86_64-apple-darwin
+            bundles: dmg
+          - os: macos-15
+            label: macOS arm64 (DMG)
+            artifact: macos-arm64
+            platform: macos
+            target: aarch64-apple-darwin
+            bundles: dmg
+          - os: ubuntu-22.04
+            label: Linux x64 (AppImage)
+            artifact: linux-x64
+            platform: linux
+            target: x86_64-unknown-linux-gnu
+            bundles: appimage
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 90
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: ${{ matrix.target }}
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ./src-tauri
+          key: ${{ matrix.target }}
+
+      - name: Install Tauri system dependencies (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libgtk-3-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev libssl-dev patchelf xvfb openbox
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Fetch OCR models
+        run: node scripts/fetch-ocr-models.mjs
+
+      - name: Fetch ONNX Runtime
+        run: node scripts/fetch-onnxruntime.mjs --target ${{ matrix.target }}
+
+      - name: Fetch VC++ redistributable
+        if: runner.os == 'Windows'
+        run: node scripts/fetch-vcredist.mjs
+
+      - name: Typecheck
+        run: pnpm typecheck
+
+      - name: Lint
+        run: pnpm lint
+
+      - name: Test
+        run: pnpm test
+
+      - name: Build renderer
+        run: pnpm build:renderer
+
+      - name: Rust tests
+        shell: bash
+        working-directory: src-tauri
+        env:
+          QUIZ_NATIVE_RESTART_REQUIRED: '1'
+          WEBKIT_DISABLE_COMPOSITING_MODE: '1'
+          LIBGL_ALWAYS_SOFTWARE: '1'
+        run: |
+          if [ "$RUNNER_OS" = "Linux" ]; then
+            xvfb-run -a --server-args="-screen 0 1440x900x24" \
+              sh -c 'openbox >/dev/null 2>&1 & sleep 1; exec cargo test'
+          else
+            cargo test
+          fi
+
+      - name: Build Tauri bundle
+        run: pnpm tauri build --target ${{ matrix.target }} --bundles ${{ matrix.bundles }}
+
+      - name: Verify bundled OCR model and runtime
         shell: bash
         run: |
           set -euo pipefail
           shopt -s nullglob
-          files=()
           case "${{ matrix.artifact }}" in
-            windows-x64) files=(dist/*.exe) ;;
-            macos-*) files=(dist/*.dmg) ;;
-            linux-x64) files=(dist/*.AppImage) ;;
+            windows-x64) files=(src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe) ;;
+            macos-*) files=(src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg) ;;
+            linux-x64) files=(src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage) ;;
           esac
-          if [ "${#files[@]}" -eq 0 ]; then
-            echo "::error::No installer artifact found in dist/ for ${{ matrix.artifact }}"
+          if [ "${#files[@]}" -ne 1 ]; then
+            echo "::error::Expected exactly one installer for ${{ matrix.artifact }}, found ${#files[@]}"
             exit 1
           fi
-          for file in "${files[@]}"; do
-            size="$(wc -c < "${file}" | tr -d ' ')"
-            if [ "${size}" -lt 104857600 ]; then
-              echo "::error::${file} is suspiciously small (${size} bytes)"
-              exit 1
-            fi
-            echo "${file}: ${size} bytes"
-          done
-          if [ "${{ matrix.artifact }}" = "macos-x64" ] || [ "${{ matrix.artifact }}" = "macos-arm64" ]; then
-            if [ "${#files[@]}" -ne 1 ]; then
-              echo "::error::Expected exactly one DMG for ${{ matrix.artifact }}, found ${#files[@]}"
-              exit 1
-            fi
+          node scripts/verify-bundle.mjs \
+            --bundle "${files[0]}" \
+            --platform "${{ matrix.platform }}" \
+            --target "${{ matrix.target }}" \
+            --version "${{ needs.verify.outputs.version }}" \
+            --max-glibc 2.35 \
+            --max-macos 13.3
+
+      - name: Packaged startup and OCR smoke test
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          case "${{ matrix.artifact }}" in
+            windows-x64) files=(src-tauri/target/${{ matrix.target }}/release/bundle/nsis/*.exe) ;;
+            macos-*) files=(src-tauri/target/${{ matrix.target }}/release/bundle/dmg/*.dmg) ;;
+            linux-x64) files=(src-tauri/target/${{ matrix.target }}/release/bundle/appimage/*.AppImage) ;;
+          esac
+          if [ "${{ matrix.platform }}" = "macos" ]; then
+            host="$(uname -m)"
+            case "${{ matrix.target }}" in
+              x86_64-apple-darwin) [ "${host}" = "x86_64" ] || { echo "::error::macOS x64 smoke requires an Intel runner, got ${host}"; exit 1; } ;;
+              aarch64-apple-darwin) [ "${host}" = "arm64" ] || { echo "::error::macOS arm64 smoke requires an arm64 runner, got ${host}"; exit 1; } ;;
+            esac
           fi
+          node scripts/run-packaged-smoke.mjs \
+            --bundle "${files[0]}" \
+            --platform "${{ matrix.platform }}"
 
       - name: Upload artifact
         uses: actions/upload-artifact@v7
         with:
-          name: quiz-app-${{ needs.verify.outputs.version }}-${{ matrix.artifact }}
+          name: examify-${{ needs.verify.outputs.version }}-${{ matrix.artifact }}
           path: |
-            dist/*.exe
-            dist/*.dmg
-            dist/*.AppImage
+            src-tauri/target/**/release/bundle/nsis/*.exe
+            src-tauri/target/**/release/bundle/dmg/*.dmg
+            src-tauri/target/**/release/bundle/appimage/*.AppImage
           if-no-files-found: error
           retention-days: 30
 
@@ -242,20 +334,17 @@ jobs:
           path: artifacts
           merge-multiple: true
 
-      - name: Verify all platform artifacts
+      - name: Collect installers
         shell: bash
         run: |
           set -euo pipefail
-          shopt -s nullglob
-          exe=(artifacts/*.exe)
-          dmg=(artifacts/*.dmg)
-          appimage=(artifacts/*.AppImage)
-          fail=0
-          [ "${#exe[@]}" -ge 1 ] || { echo "::error::Missing Windows x64 installer"; fail=1; }
-          [ "${#dmg[@]}" -eq 2 ] || { echo "::error::Expected 2 macOS DMGs (x64 + arm64), found ${#dmg[@]}"; fail=1; }
-          [ "${#appimage[@]}" -ge 1 ] || { echo "::error::Missing Linux x64 AppImage"; fail=1; }
-          [ "${fail}" -eq 0 ] || exit 1
-          ls -l artifacts
+          mkdir -p installers
+          find artifacts -type f \( -name '*.exe' -o -name '*.dmg' -o -name '*.AppImage' \) -exec mv -t installers {} +
+
+      - name: Verify all platform artifacts
+        env:
+          VERSION: ${{ needs.verify.outputs.version }}
+        run: node scripts/verify-release-assets.mjs --dir installers --version "${VERSION}"
 
       - name: Create release
         shell: bash
@@ -266,7 +355,7 @@ jobs:
         run: |
           set -euo pipefail
           shopt -s nullglob
-          files=(artifacts/*.exe artifacts/*.dmg artifacts/*.AppImage)
+          files=(installers/*.exe installers/*.dmg installers/*.AppImage)
           notes=".github/release-notes/${VERSION}.md"
           if [ ! -f "${notes}" ]; then
             echo "::error::Release notes not found: ${notes}"
@@ -278,7 +367,7 @@ jobs:
             target="--target ${{ github.sha }}"
           fi
           gh release create "${TAG}" "${files[@]}" \
-            --title "Quiz App ${VERSION}" \
+            --title "Examify ${VERSION}" \
             --notes-file "${notes}" \
             --verify-tag=false \
             ${target}

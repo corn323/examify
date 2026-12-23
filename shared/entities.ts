@@ -29,12 +29,12 @@ export interface OcrRecord {
 export interface AppInfo {
   name: string
   version: string
-  electron: string
-  chrome: string
-  node: string
   platform: string
   databasePath: string
   userDataPath: string
+  tauri?: string
+  rust?: string
+  webview?: string
 }
 
 export interface FilePayload {

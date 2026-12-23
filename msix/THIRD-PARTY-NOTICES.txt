@@ -6,7 +6,7 @@ under its own license; Examify Studio itself is MIT licensed (see
 LICENSE.txt).
 
 1. Microsoft ONNX Runtime 1.22.0
-   - File: onnxruntime/onnxruntime.dll
+   - File: onnxruntime/x86_64-pc-windows-msvc/onnxruntime.dll
    - Source: https://github.com/microsoft/onnxruntime/releases/tag/v1.22.0
      (official Microsoft CPU build, onnxruntime-win-x64-1.22.0.zip,
      SHA-256 pinned and verified at build time; see

@@ -41,7 +41,7 @@ const mockApi = `
       platform: 'win32',
       invoke: async function (channel, input) {
         switch (channel) {
-          case 'app:info': return ok({ name: 'examify', version: '4.0.0', platform: 'win32', databasePath: 'C:/mock/quiz_generator.db', userDataPath: 'C:/mock', tauri: '2.13.1', rust: '', webview: 'mock' });
+          case 'app:info': return ok({ name: 'Examify Studio', version: '4.0.0', platform: 'win32', databasePath: 'C:/mock/quiz_generator.db', userDataPath: 'C:/mock', tauri: '2.13.1', rust: '', webview: 'mock' });
           case 'questions:list': return ok({ items: [], total: 0, offset: 0, limit: 50 });
           case 'questions:stats': return ok({ total: 0, byType: { multiple_choice: 0, true_false: 0, fill_blank: 0, short_answer: 0 }, tagCount: 0, subjectCount: 0, recentQuestions: [] });
           case 'taxonomy:list': return ok({ subjects: [], tags: [] });

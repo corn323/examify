@@ -125,6 +125,13 @@ jobs:
       - name: Fetch ONNX Runtime (Windows x64)
         run: node scripts/fetch-onnxruntime.mjs --target x86_64-pc-windows-msvc
 
+      # tauri.windows.conf.json declares the vc_redist installer as a
+      # bundle resource, so the Tauri build fails without it even though
+      # the MSIX layout does not stage it (the manifest's VCLibs
+      # framework dependency replaces it; see docs/msix-store.md).
+      - name: Fetch VC++ redistributable (build resource check only)
+        run: node scripts/fetch-vcredist.mjs
+
       - name: Install WinApp CLI (winget, pinned MSIX fallback, ZIP last resort)
         shell: pwsh
         run: |

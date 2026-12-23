@@ -42,7 +42,7 @@
  *   examify.exe                    main executable
  *   ocr/                           OCR models + manifest
  *                                  (resources/ocr, fetched beforehand)
- *   onnxruntime/                   onnxruntime.dll + manifest
+ *   onnxruntime/<target>/          onnxruntime.dll + manifest.json
  *                                  (resources/onnxruntime, fetched)
  *   Assets/                        Store/tile logos (src-tauri/icons)
  *   Package.appxmanifest
@@ -242,7 +242,7 @@ const requiredResources = [
   ['resources/ocr/models/rapid-latex-ocr/encoder.onnx', 'pnpm models:fetch'],
   ['resources/ocr/models/rapid-latex-ocr/decoder.onnx', 'pnpm models:fetch'],
   ['resources/onnxruntime/manifest.json', 'pnpm ort:fetch'],
-  ['resources/onnxruntime/onnxruntime.dll', 'node scripts/fetch-onnxruntime.mjs --target x86_64-pc-windows-msvc'],
+  ['resources/onnxruntime/x86_64-pc-windows-msvc/onnxruntime.dll', 'node scripts/fetch-onnxruntime.mjs --target x86_64-pc-windows-msvc'],
 ]
 for (const [rel, hint] of requiredResources) {
   if (!fs.existsSync(path.join(root, rel))) {
@@ -300,7 +300,7 @@ const REQUIRED_ENTRIES = [
   'ocr/models/rapid-latex-ocr/encoder.onnx',
   'ocr/models/rapid-latex-ocr/decoder.onnx',
   'onnxruntime/manifest.json',
-  'onnxruntime/onnxruntime.dll',
+  'onnxruntime/x86_64-pc-windows-msvc/onnxruntime.dll',
 ]
 for (const rel of REQUIRED_ENTRIES) {
   if (!fs.existsSync(path.join(stagingDir, rel))) {

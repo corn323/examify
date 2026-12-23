@@ -167,7 +167,7 @@ pub fn transaction<T>(connection: &Connection, f: impl FnOnce() -> AppResult<T>)
     }
 }
 
-/// Tables (and the columns the app relies on) that every restorable Examify
+/// Tables (and the columns the app relies on) that every restorable Examify Studio
 /// database must contain. The list spans the oldest supported schema (v1) up
 /// to the current one so an older backup is accepted and migrated on reopen.
 pub const REQUIRED_SCHEMA: &[(&str, &[&str])] = &[

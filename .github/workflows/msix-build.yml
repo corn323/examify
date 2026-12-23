@@ -1,0 +1,445 @@
+name: "MSIX Build (WinApp CLI: dev self-signed + formal unsigned)"
+
+# Independent from CI and from the Release workflow on purpose: an MSIX
+# failure here must never block the NSIS installer release. This
+# workflow proves the Microsoft WinApp CLI packaging path
+# (https://learn.microsoft.com/en-us/windows/apps/dev-tools/
+# winapp-cli/guides/tauri) end to end on a Windows runner:
+#   stage Tauri release exe + ocr/ + onnxruntime/ -> winapp pack ->
+#   verify contents -> install/launch/uninstall the dev package.
+#
+# Two package kinds, never to be confused (see docs/msix-store.md):
+#   - DEV self-signed (temporary identity in
+#     msix/Package.Dev.appxmanifest): install/launch/uninstall verified
+#     on the runner. Local/CI sideload ONLY.
+#   - FORMAL unsigned for the Microsoft Store (reserved Partner Center
+#     identity in msix/Package.appxmanifest:
+#     corn323.ExamifyStudio / CN=28872353-F7BD-4081-9A07-F78441E64297 /
+#     corn323; store name "Examify Studio", not yet listed): contents
+#     and in-package manifest identity verified; NOT installable
+#     (unsigned) and NOT a Microsoft signature -- the Store re-signs
+#     after certification. Download this artifact and upload it in
+#     Partner Center.
+# x64 only: resources/onnxruntime/manifest.json has no Windows ARM64
+# target. The MSVC runtime onnxruntime.dll needs comes from the
+# Microsoft.VCLibs.140.00.UWPDesktop framework dependency declared in
+# the manifest (the Store delivers it; CI installs it explicitly
+# before sideloading the dev package).
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: msix-build-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NODE_VERSION: '24'
+  PNPM_VERSION: '10.26.2'
+  CARGO_TERM_COLOR: always
+  WINAPP_CLI_TELEMETRY_OPTOUT: '1'
+
+jobs:
+  changes:
+    name: Detect docs-only changes
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      docs_only: ${{ steps.detect.outputs.docs_only }}
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      - name: Compute docs_only
+        id: detect
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          HEAD_SHA: ${{ github.sha }}
+        run: |
+          base="${PR_BASE_SHA:-$BEFORE_SHA}"
+          files=""
+          if [ -n "$base" ] && [ "$base" != "0000000000000000000000000000000000000000" ] && git rev-parse --verify "$base" >/dev/null 2>&1; then
+            files=$(git diff --name-only "$base...$HEAD_SHA" || true)
+          else
+            files=$(git diff --name-only HEAD~1...HEAD 2>/dev/null || true)
+          fi
+          docs_only=false
+          if [ -n "$files" ]; then
+            docs_only=true
+            while IFS= read -r f; do
+              case "$f" in
+                docs/*|*.md) ;;
+                *) docs_only=false ;;
+              esac
+            done <<< "$files"
+          fi
+          echo "docs_only=$docs_only" >> "$GITHUB_OUTPUT"
+          echo "docs_only=$docs_only"
+
+  msix-windows:
+    name: MSIX pack + install/launch verification (x64 dev) + formal unsigned x64
+    if: needs.changes.outputs.docs_only != 'true'
+    needs: changes
+    runs-on: windows-latest
+    timeout-minutes: 75
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@v6
+        with:
+          version: ${{ env.PNPM_VERSION }}
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ env.NODE_VERSION }}
+          cache: pnpm
+
+      - name: Setup Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - name: Cache Rust
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: ./src-tauri
+          key: msix-windows-x64
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Fetch OCR models
+        run: node scripts/fetch-ocr-models.mjs
+
+      - name: Fetch ONNX Runtime (Windows x64)
+        run: node scripts/fetch-onnxruntime.mjs --target x86_64-pc-windows-msvc
+
+      - name: Install WinApp CLI (winget, pinned MSIX fallback, ZIP last resort)
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $PSNativeCommandUseErrorActionPreference = $false
+          $expectedArch = 'x64'
+
+          function Update-SessionPath {
+            $machinePath = [System.Environment]::GetEnvironmentVariable('Path', 'Machine')
+            $userPath = [System.Environment]::GetEnvironmentVariable('Path', 'User')
+            $env:Path = "$machinePath;$userPath;$env:Path"
+          }
+
+          function Test-WinAppAvailable {
+            Update-SessionPath
+            return [bool](Get-Command winapp -ErrorAction SilentlyContinue)
+          }
+
+          $osArch = [System.Runtime.InteropServices.RuntimeInformation]::OSArchitecture.ToString().ToLowerInvariant()
+          Write-Output "OS architecture: $osArch (PROCESSOR_ARCHITECTURE=$env:PROCESSOR_ARCHITECTURE)"
+          $packages = @{
+            'x64' = @{
+              MsixFile = 'winappcli_x64.msix'
+              MsixSha256 = 'da9498585c3fafcec29891e4db4d3bd28d19725a4b3aa6a42d90d042c862eaff'
+              ZipFile = 'winappcli-x64.zip'
+              ZipSha256 = '67a8e1d39421a5ef5309c7017327c6a70ea6215a0e56e47ec22a7e9ec3b914e6'
+            }
+            'arm64' = @{
+              MsixFile = 'winappcli_arm64.msix'
+              MsixSha256 = 'dfb67d1cd0a47af6e72820e61dce56e0ff23062b5a03ac040334a181fa005e54'
+              ZipFile = 'winappcli-arm64.zip'
+              ZipSha256 = 'fbbb2f83228b5130978c17051a9a18e72ea169426cc547de1a17f6cde707561f'
+            }
+          }
+          if (-not $packages.ContainsKey($osArch)) {
+            Write-Error "unsupported runner OS architecture '$osArch'"
+            exit 1
+          }
+          if ($osArch -ne $expectedArch) {
+            Write-Error "runner OS architecture '$osArch' does not match this job's expected architecture '$expectedArch'; refusing to install a mismatched WinApp CLI"
+            exit 1
+          }
+          $pkg = $packages[$osArch]
+          $releaseBaseUrl = 'https://github.com/microsoft/WinAppCLI/releases/download/v0.8.0'
+
+          if (Test-WinAppAvailable) {
+            Write-Output 'winapp already available; skipping install'
+          } else {
+            $wingetCommand = Get-Command winget -ErrorAction SilentlyContinue
+            if ($wingetCommand) {
+              try {
+                Write-Output 'winget found; installing Microsoft.WinAppCli 0.8.0'
+                & winget install --id Microsoft.WinAppCli --version 0.8.0 --source winget --accept-package-agreements --accept-source-agreements --silent
+                if ($LASTEXITCODE -ne 0) {
+                  Write-Warning "winget install exited with code $LASTEXITCODE; falling back to the pinned MSIX"
+                }
+              } catch {
+                Write-Warning "winget install failed ($($_.Exception.Message)); falling back to the pinned MSIX"
+              }
+            } else {
+              Write-Warning 'winget not found on this runner; skipping winget and using the pinned MSIX fallback'
+            }
+
+            if (-not (Test-WinAppAvailable)) {
+              $msixDest = Join-Path $env:RUNNER_TEMP $pkg.MsixFile
+              $msixDownloaded = $false
+              try {
+                Write-Output "downloading $($pkg.MsixFile) from the official v0.8.0 release"
+                Invoke-WebRequest -Uri "$releaseBaseUrl/$($pkg.MsixFile)" -OutFile $msixDest -ErrorAction Stop
+                $msixDownloaded = $true
+              } catch {
+                Write-Warning "MSIX download failed ($($_.Exception.Message)); will try the standalone ZIP"
+              }
+              if ($msixDownloaded) {
+                $msixActualSha256 = (Get-FileHash $msixDest -Algorithm SHA256).Hash.ToLowerInvariant()
+                if ($msixActualSha256 -ne $pkg.MsixSha256) {
+                  Write-Error "WinApp CLI MSIX SHA256 mismatch for $($pkg.MsixFile): expected $($pkg.MsixSha256), got $msixActualSha256"
+                  exit 1
+                }
+                Write-Output "MSIX SHA256 verified: $msixActualSha256"
+                try {
+                  Add-AppxPackage -Path $msixDest -ErrorAction Stop
+                  Write-Output 'WinApp CLI MSIX installed with Add-AppxPackage'
+                } catch {
+                  Write-Warning "Add-AppxPackage failed ($($_.Exception.Message)); falling back to the standalone ZIP"
+                }
+              }
+            }
+
+            if (-not (Test-WinAppAvailable)) {
+              $zipDest = Join-Path $env:RUNNER_TEMP $pkg.ZipFile
+              $zipDownloaded = $false
+              try {
+                Write-Output "downloading standalone $($pkg.ZipFile) from the official v0.8.0 release"
+                Invoke-WebRequest -Uri "$releaseBaseUrl/$($pkg.ZipFile)" -OutFile $zipDest -ErrorAction Stop
+                $zipDownloaded = $true
+              } catch {
+                Write-Warning "standalone ZIP download failed ($($_.Exception.Message))"
+              }
+              if ($zipDownloaded) {
+                $zipActualSha256 = (Get-FileHash $zipDest -Algorithm SHA256).Hash.ToLowerInvariant()
+                if ($zipActualSha256 -ne $pkg.ZipSha256) {
+                  Write-Error "WinApp CLI ZIP SHA256 mismatch for $($pkg.ZipFile): expected $($pkg.ZipSha256), got $zipActualSha256"
+                  exit 1
+                }
+                Write-Output "ZIP SHA256 verified: $zipActualSha256"
+                $zipDir = Join-Path $env:RUNNER_TEMP "winappcli-$osArch-standalone"
+                $zipExtracted = $false
+                try {
+                  if (Test-Path $zipDir) { Remove-Item $zipDir -Recurse -Force }
+                  Expand-Archive -LiteralPath $zipDest -DestinationPath $zipDir -Force -ErrorAction Stop
+                  $zipExtracted = $true
+                } catch {
+                  Write-Warning "standalone ZIP extraction failed ($($_.Exception.Message))"
+                }
+                if ($zipExtracted) {
+                  foreach ($requiredFile in @('winapp.exe', 'WinApp.DevTools.Managed.dll', 'WinApp.DevTools.Native.dll', 'libHarfBuzzSharp.dll', 'libSkiaSharp.dll')) {
+                    if (-not (Test-Path (Join-Path $zipDir $requiredFile))) {
+                      Write-Error "standalone ZIP is missing required file '$requiredFile' in $zipDir"
+                      exit 1
+                    }
+                  }
+                  $env:Path = "$zipDir;$env:Path"
+                  if ($env:GITHUB_PATH) { Add-Content -Path $env:GITHUB_PATH -Value $zipDir }
+                  Write-Output "standalone WinApp CLI extracted to $zipDir; added to PATH for this and later steps"
+                }
+              }
+            }
+          }
+
+          if (-not (Test-WinAppAvailable)) {
+            Write-Error 'winapp is still not available after the winget, pinned MSIX and standalone ZIP attempts (see warnings above)'
+            exit 1
+          }
+          $versionOutput = & winapp --version
+          $versionExitCode = $LASTEXITCODE
+          $versionText = ($versionOutput | Out-String).Trim()
+          Write-Output "winapp --version: $versionText (exit code $versionExitCode)"
+          if ($versionExitCode -ne 0) {
+            Write-Error "winapp --version exited with code $versionExitCode"
+            exit 1
+          }
+          if ($versionText -notmatch '0\.8\.0') {
+            Write-Error "unexpected winapp version '$versionText' (expected 0.8.0)"
+            exit 1
+          }
+          Write-Output 'WinApp CLI 0.8.0 verified'
+
+      # --no-bundle: the MSIX layout stages the exe + resource
+      # directories itself (scripts/pack-msix.mjs); NSIS bundling is
+      # the Release workflow's job.
+      - name: Build Tauri app (release, no bundle)
+        run: pnpm tauri build --no-bundle --target x86_64-pc-windows-msvc
+
+      - name: Pack MSIX (dev self-signed) + verify contents
+        run: node scripts/pack-msix.mjs --skip-build
+
+      - name: Verify dev certificate publisher matches dev manifest
+        shell: pwsh
+        run: |
+          [xml]$manifest = Get-Content msix/Package.Dev.appxmanifest
+          $publisher = $manifest.Package.Identity.Publisher
+          $password = ConvertTo-SecureString 'password' -AsPlainText -Force
+          $cert = Get-PfxCertificate -FilePath msix/devcert.pfx -Password $password
+          Write-Output "manifest publisher: $publisher"
+          Write-Output "certificate subject: $($cert.Subject)"
+          if ($cert.Subject -ne $publisher) {
+            Write-Error "dev certificate subject does not match manifest Publisher"
+            exit 1
+          }
+
+      # Formal Microsoft Store package (unsigned, reserved identity).
+      # pack-msix.mjs refuses to pack if the formal manifest identity
+      # does not exactly match the Partner Center values; this step
+      # additionally verifies the manifest INSIDE the produced package.
+      - name: Pack formal unsigned MSIX (x64, Store submission form) + verify in-package identity
+        shell: pwsh
+        run: |
+          node scripts/pack-msix.mjs --skip-build --no-sign
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $pkg = Get-ChildItem msix/*_UnsignedForStore.msix | Select-Object -First 1
+          if (-not $pkg) { Write-Error "formal unsigned package missing"; exit 1 }
+          $tmp = Join-Path $env:RUNNER_TEMP 'msix-manifest-check'
+          New-Item -ItemType Directory -Force $tmp | Out-Null
+          tar -xf $pkg.FullName -C $tmp Package.appxmanifest
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          [xml]$m = Get-Content (Join-Path $tmp 'Package.appxmanifest')
+          $id = $m.Package.Identity
+          Write-Output "in-package Identity: Name=$($id.Name) Publisher=$($id.Publisher) Version=$($id.Version) ProcessorArchitecture=$($id.ProcessorArchitecture)"
+          Write-Output "in-package PublisherDisplayName: $($m.Package.Properties.PublisherDisplayName)"
+          if ($id.Name -ne 'corn323.ExamifyStudio') { Write-Error 'formal Identity Name mismatch'; exit 1 }
+          if ($id.Publisher -ne 'CN=28872353-F7BD-4081-9A07-F78441E64297') { Write-Error 'formal Publisher mismatch'; exit 1 }
+          if ($m.Package.Properties.PublisherDisplayName -ne 'corn323') { Write-Error 'formal PublisherDisplayName mismatch'; exit 1 }
+          if ($id.ProcessorArchitecture -ne 'x64') { Write-Error 'formal ProcessorArchitecture mismatch'; exit 1 }
+          $sig = Get-AuthenticodeSignature $pkg.FullName
+          Write-Output "unsigned package Authenticode status: $($sig.Status) (expected unsigned; Store re-signs on certification)"
+
+      # The manifest declares the Microsoft.VCLibs.140.00.UWPDesktop
+      # framework dependency (MSVC runtime for onnxruntime.dll). The
+      # Store delivers it automatically; sideloading in CI must install
+      # it explicitly first. Official Microsoft download link.
+      - name: Install VCLibs framework dependency (for sideload smoke)
+        shell: pwsh
+        run: |
+          $existing = Get-AppxPackage -Name Microsoft.VCLibs.140.00.UWPDesktop -ErrorAction SilentlyContinue
+          if ($existing) {
+            Write-Output "VCLibs already installed: $($existing.PackageFullName)"
+          } else {
+            $dest = Join-Path $env:RUNNER_TEMP 'Microsoft.VCLibs.x64.14.00.Desktop.appx'
+            Invoke-WebRequest -Uri 'https://aka.ms/Microsoft.VCLibs.x64.14.00.Desktop.appx' -OutFile $dest
+            Add-AppxPackage -Path $dest
+            $installed = Get-AppxPackage -Name Microsoft.VCLibs.140.00.UWPDesktop
+            if (-not $installed) { Write-Error "VCLibs framework package not registered after install"; exit 1 }
+            Write-Output "VCLibs installed: $($installed.PackageFullName)"
+          }
+
+      # Install verification on the runner: trust the dev cert (admin),
+      # install for the current user, confirm the installed layout, and
+      # launch the packaged app via its AUMID. NOTE: executables inside
+      # WindowsApps cannot be started directly by path from an
+      # unpackaged process; packaged apps must be activated via
+      # shell:AppsFolder.
+      - name: Install, launch and verify packaged app (dev identity)
+        shell: pwsh
+        run: |
+          $msix = Get-ChildItem msix/*_DevSelfSigned.msix | Select-Object -First 1
+          if (-not $msix) { Write-Error "no dev self-signed .msix produced"; exit 1 }
+          winapp cert install msix/devcert.pfx
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          New-Item -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock' -Force | Out-Null
+          Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock' -Name AllowAllTrustedApps -Value 1 -Type DWord
+          Set-ItemProperty -Path 'HKLM:\SOFTWARE\Microsoft\Windows\CurrentVersion\AppModelUnlock' -Name AllowDevelopmentWithoutDevLicense -Value 1 -Type DWord
+          Add-AppxPackage -Path $msix.FullName
+          $pkg = Get-AppxPackage -Name ExamifyStudioDevTemporary
+          if (-not $pkg) { Write-Error "package not registered after Add-AppxPackage"; exit 1 }
+          Write-Output "package: $($pkg.PackageFullName) version=$($pkg.Version)"
+          Write-Output "install location: $($pkg.InstallLocation)"
+          foreach ($rel in @('examify.exe','ocr\models\manifest.json','ocr\models\rapid-latex-ocr\encoder.onnx','onnxruntime\onnxruntime.dll','Package.appxmanifest','THIRD-PARTY-NOTICES.txt')) {
+            if (-not (Test-Path (Join-Path $pkg.InstallLocation $rel))) {
+              Write-Error "installed layout missing: $rel"
+              exit 1
+            }
+          }
+          Start-Process explorer.exe "shell:AppsFolder\$($pkg.PackageFamilyName)!ExamifyStudioApp"
+          Start-Sleep -Seconds 15
+          $proc = Get-Process examify -ErrorAction SilentlyContinue
+          if (-not $proc) { Write-Error "packaged app process did not stay running after launch"; exit 1 }
+          $proc | Select-Object Id, ProcessName, MainWindowTitle | Format-List | Out-String | Write-Output
+          Write-Output "packaged app launched and stayed running"
+
+      - name: Uninstall packaged app (cleanup)
+        if: always()
+        shell: pwsh
+        run: |
+          Get-Process examify -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          $pkg = Get-AppxPackage -Name ExamifyStudioDevTemporary -ErrorAction SilentlyContinue
+          if ($pkg) {
+            Remove-AppxPackage -Package $pkg.PackageFullName -ErrorAction SilentlyContinue
+            Write-Output "removed test package $($pkg.PackageFullName)"
+          }
+
+      # Formal-identity install smoke: the same exe/manifest as the
+      # submission package but dev-cert signed so the runner (admin) can
+      # install it. Proves Windows derives the reserved Package Family
+      # Name (corn323.ExamifyStudio_xyb6xbqgc9rce) from our Identity.
+      # Throwaway test artifact, never uploaded for submission; the
+      # submitted form remains --no-sign.
+      - name: Install smoke formal identity (dev-signed local test only)
+        shell: pwsh
+        run: |
+          node scripts/pack-msix.mjs --skip-build --store-dev-sign
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          winapp cert install msix/store-devcert.pfx
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          $msix = Get-ChildItem msix/*_StoreIdentityDevSignedLocalOnly.msix | Select-Object -First 1
+          if (-not $msix) { Write-Error "formal dev-signed msix missing"; exit 1 }
+          Add-AppxPackage -Path $msix.FullName
+          $pkg = Get-AppxPackage -Name corn323.ExamifyStudio
+          if (-not $pkg) { Write-Error "formal package not registered after Add-AppxPackage"; exit 1 }
+          Write-Output "formal package: $($pkg.PackageFullName) family=$($pkg.PackageFamilyName)"
+          if ($pkg.PackageFamilyName -ne 'corn323.ExamifyStudio_xyb6xbqgc9rce') {
+            Write-Error "derived PackageFamilyName does not match Partner Center value: $($pkg.PackageFamilyName)"
+            exit 1
+          }
+          Start-Process explorer.exe "shell:AppsFolder\$($pkg.PackageFamilyName)!ExamifyStudioApp"
+          Start-Sleep -Seconds 15
+          $proc = Get-Process examify -ErrorAction SilentlyContinue
+          if (-not $proc) { Write-Error "formal-identity packaged app did not stay running after launch"; exit 1 }
+          Write-Output "formal-identity packaged app launched and stayed running"
+
+      - name: Remove formal-identity smoke package (cleanup)
+        if: always()
+        shell: pwsh
+        run: |
+          Get-Process examify -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+          $pkg = Get-AppxPackage -Name corn323.ExamifyStudio -ErrorAction SilentlyContinue
+          if ($pkg) {
+            Remove-AppxPackage -Package $pkg.PackageFullName -ErrorAction SilentlyContinue
+            Write-Output "removed formal smoke package $($pkg.PackageFullName)"
+          }
+
+      - name: Upload MSIX artifact (dev self-signed, temporary identity, sideload test only)
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: examify-studio-msix-devselfsigned-x64
+          path: msix/*_DevSelfSigned.msix
+          if-no-files-found: warn
+          retention-days: 14
+
+      - name: Upload formal unsigned MSIX artifact (x64, Store submission form)
+        if: success()
+        uses: actions/upload-artifact@v7
+        with:
+          name: examify-studio-msix-store-unsigned-x64
+          path: msix/*_UnsignedForStore.msix
+          if-no-files-found: error
+          retention-days: 30

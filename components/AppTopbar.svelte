@@ -47,7 +47,7 @@
 <header bind:this={header} class="topbar {controls.isMac ? 'topbar-mac' : ''}" data-tauri-drag-region>
   <a href="#/" class="brand" aria-label="回到首頁">
     <span class="brand-mark">Q</span>
-    <span class="brand-name">Examify</span>
+    <span class="brand-name">Examify Studio</span>
   </a>
 
   <nav class="primary-nav" aria-label="主要導覽">

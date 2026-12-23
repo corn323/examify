@@ -54,7 +54,9 @@
  * Store delivers it at install time (see docs/msix-store.md).
  *
  * Prerequisites: Windows, Node 24, pnpm, Rust stable, fetched OCR
- * models + ONNX Runtime (pnpm models:fetch / pnpm ort:fetch), and the
+ * models + ONNX Runtime + VC++ redistributable (pnpm models:fetch /
+ * pnpm ort:fetch / pnpm vcredist:fetch; the last is only needed for
+ * the Tauri build's resource check, it is not staged), and the
  * WinApp CLI (`winget install Microsoft.WinAppCli --source winget`).
  *
  * Usage:

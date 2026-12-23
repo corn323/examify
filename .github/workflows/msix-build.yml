@@ -36,9 +36,12 @@ on:
 permissions:
   contents: read
 
+# Not cancel-in-progress: a docs-only push right after a code push
+# would cancel the real MSIX verification run and replace it with a
+# trivially-green docs-only run.
 concurrency:
   group: msix-build-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 env:
   NODE_VERSION: '24'

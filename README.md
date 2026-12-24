@@ -104,10 +104,11 @@ resources/onnxruntime/ ONNX Runtime 函式庫與 manifest（函式庫不進版�
 pnpm install
 pnpm models:fetch   # 下載並驗證 OCR 模型
 pnpm ort:fetch      # 下載並驗證目前平台的 ONNX Runtime 函式庫
+pnpm vcredist:fetch # 僅 Windows：下載並驗證 Microsoft 官方 VC++ Redistributable（見下方說明）
 pnpm dev            # tauri dev：啟動 Vite dev server 與 Tauri 視窗
 ```
 
-在 Windows 建置安裝檔前，先執行 `pnpm vcredist:fetch` 下載並驗證 Microsoft 官方 VC++ Redistributable（僅 Windows 安裝程式需要）。
+在 Windows 上，`pnpm dev` 前也必須先執行 `pnpm vcredist:fetch`：Tauri 會自動合併平台專屬設定 `src-tauri/tauri.windows.conf.json`（含 `tauri dev`），而該設定宣告的 `resources/vcredist/vc_redist.x64.exe`（gitignored，不進版控）會在 Rust 編譯期就被檢查存在性，缺少時直接以 `resource path ... doesn't exist` 終止編譯。安裝程式本身也需要這個檔案（NSIS hook 會在缺少 VC++ 執行期時安裝它）。
 
 常用指令：
 

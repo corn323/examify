@@ -2,7 +2,7 @@
 
 本文件說明 Examify Studio 的 MSIX 套件產生方式、正式 Microsoft Store Identity、與 NSIS／GitHub Release 的關係，以及提交上架的人工步驟。
 
-**狀態（重要）**：商店名稱 Examify 已被占用，維護者於 2026-12-24 在 Partner Center 保留 **Examify Studio** 並取得產品身分；**目前尚未上架、尚未送審**，文件與清單不得宣稱已上架。上架主因是避開 Smart App Control（SAC）對未簽章 NSIS 安裝包的直接阻擋；商店交付版由微軟重新簽章，是「下載即受信任」的管道。GitHub Releases 保留為其他平台（macOS DMG、Linux AppImage）與 Windows NSIS 的下載管道，原流程不變。本專案自行產出的任何 MSIX（未簽署提交套件、開發自簽套件）都不是微軟簽章——只有經商店交付給使用者的版本才是。
+**狀態（重要）**：商店名稱 Examify 已被占用，維護者於 2026-12-24 在 Partner Center 保留 **Examify Studio** 並取得產品身分；**已於 2026-12-25 上架**（https://apps.microsoft.com/detail/9PFMRVJ8JBK1）。上架主因是避開 Smart App Control（SAC）對未簽章 NSIS 安裝包的直接阻擋；商店交付版由微軟重新簽章，是「下載即受信任」的管道。GitHub Releases 保留為其他平台（macOS DMG、Linux AppImage）與 Windows NSIS 的下載管道，原流程不變。本專案自行產出的任何 MSIX（未簽署提交套件、開發自簽套件）都不是微軟簽章——只有經商店交付給使用者的版本才是。
 
 打包方式沿用同發行商已上架的 fan-interactify 流程：Tauri release exe + 資源目錄組裝成 staged layout，以 Microsoft WinApp CLI `winapp pack` 打包（[官方 Tauri 指南](https://learn.microsoft.com/en-us/windows/apps/dev-tools/winapp-cli/guides/tauri)）。
 
@@ -17,7 +17,7 @@
 | PublisherDisplayName | `corn323` | `Properties/PublisherDisplayName`（商店顯示的發行商名稱） |
 | Package Family Name | `corn323.ExamifyStudio_xyb6xbqgc9rce` | 由 Windows 以 Name+Publisher 衍生，僅供安裝後以 `Get-AppxPackage` 對照；**不得**填入 Identity Name |
 | Store ID | `9PFMRVJ8JBK1` | 產品識別，僅供 Partner Center／商店連結使用；不得填入 Publisher 或 Identity Name |
-| Store URL | https://apps.microsoft.com/detail/9PFMRVJ8JBK1 | 上架後才會生效的商店頁面（目前尚未上架） |
+| Store URL | https://apps.microsoft.com/detail/9PFMRVJ8JBK1 | 已上架的商店頁面（2026-12-25），Windows 一般使用者的主要下載管道 |
 
 設定位置：`msix/Package.appxmanifest`（正式身分）。`scripts/pack-msix.mjs` 在正式模式下會逐字比對上表三項，不符即拒絕打包；`.github/workflows/msix-build.yml` 也驗證套件內 manifest 的身分。Tauri 的 `identifier`（`quiz-generator`）**不**改：它刻意沿用以保持既有資料目錄位置，與 MSIX Identity 是不同概念。app 內 productName／視窗標題／UI 品牌名已於 2026-12-24 全面對齊 Examify Studio（repo 亦改名 corn323/examify-studio）；Cargo package/binary 名維持 `examify`（exe 檔名不變），identifier 維持 `quiz-generator`。productName 變更的影響：NSIS 安裝目錄與開始功能表捷徑名稱、安裝檔檔名（`Examify Studio_<版>_x64-setup.exe`）、macOS `.app` 名稱改為 Examify Studio，舊版 NSIS 捷徑可能殘留需手動移除；MSIX DisplayName 本來就是 Examify Studio，不受影響。資料目錄由 identifier 衍生、不隨 productName 移動，既有使用者資料不會消失；`src-tauri/src/paths.rs` 的 legacy 搜尋名單另加入 `Examify`／`examify` 作為保險。既有 v4.0.0 GitHub Release 不更名。
 

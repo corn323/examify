@@ -4,7 +4,7 @@
 
 目前版本：**4.0.0**（安裝檔請見 [GitHub Releases](https://github.com/corn323/examify-studio/releases)）。
 
-> Microsoft Store 版（Examify Studio）上架準備中，尚未上架；上架主因是避開 Smart App Control 對未簽章 NSIS 安裝包的阻擋。MSIX 打包與提交流程見 [docs/msix-store.md](docs/msix-store.md)。
+> **Windows 使用者建議從 [Microsoft Store](https://apps.microsoft.com/detail/9PFMRVJ8JBK1) 安裝**：商店版由微軟重新簽章，不會被 Smart App Control 阻擋；下方 GitHub 的 NSIS 安裝包未簽章，可能被 Smart App Control 直接擋下（沒有「仍要執行」可點），這也是上架商店的主因。MSIX 打包與提交流程見 [docs/msix-store.md](docs/msix-store.md)。
 
 > 4.0.0：桌面外殼為 **Tauri 2**，原生層（資料庫、檔案、備份、OCR、視窗生命週期）以 Rust 實作；前端為 **Svelte 5 + Vite + TypeScript strict**，路由是自行實作的 Hash Router。這是純桌面應用程式，不需要 SEO、SSR 或雲端後端，因此不使用 Nuxt／Nitro、Vue Router 或 SvelteKit。
 >
@@ -85,7 +85,7 @@ resources/onnxruntime/ ONNX Runtime 函式庫與 manifest（函式庫不進版�
 - Linux 的 glibc 下限來自建置環境（Ubuntu 22.04）與 Tauri 2 所需的 WebKitGTK 4.1；ONNX Runtime 本身只需 glibc 2.27。
 - 安裝檔是否提供，以該平台在 Release Workflow 完成建置、安裝包內容驗證與啟動／OCR smoke test 為準。
 
-安裝檔目前**未簽章**：Windows 可能顯示 SmartScreen 警告，macOS 可能被 Gatekeeper 阻擋（右鍵「打開」或在系統設定中允許）。安裝或升級前建議先備份題庫資料。
+GitHub 安裝檔目前**未簽章**：Windows 可能顯示 SmartScreen 警告，開啟 Smart App Control 的電腦會直接阻擋 NSIS 安裝包（請改從 [Microsoft Store](https://apps.microsoft.com/detail/9PFMRVJ8JBK1) 安裝，不要關閉 Smart App Control）；macOS 可能被 Gatekeeper 阻擋（右鍵「打開」或在系統設定中允許）。商店版與 NSIS 版資料不互通，換版前先備份題庫並用匯入功能移轉。安裝或升級前建議先備份題庫資料。
 
 ## 資料位置與版本升級
 

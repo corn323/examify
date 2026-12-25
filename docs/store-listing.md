@@ -1,6 +1,6 @@
 # Microsoft Store 商店清單草稿（Examify Studio）
 
-> 用途：Partner Center 提交時逐欄複製貼上。商店名 **Examify Studio**（Examify 已被占用），Store ID `9PFMRVJ8JBK1`，目前尚未上架。
+> 用途：Partner Center 提交時逐欄複製貼上。商店名 **Examify Studio**（Examify 已被占用），Store ID `9PFMRVJ8JBK1`，已於 2026-12-25 上架。
 > 截圖無法在此產生，需維護者在 Windows 上實際截取（清單見文末）。
 
 ## 基本欄位建議
